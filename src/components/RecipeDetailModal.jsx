@@ -69,12 +69,21 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
 
   // Lock body scroll while modal is open
   useEffect(() => {
+<<<<<<< HEAD
     const prevOverflow   = document.body.style.overflow
     const prevOverscroll = document.body.style.overscrollBehavior
     document.body.style.overflow          = 'hidden'
     document.body.style.overscrollBehavior = 'none'
     return () => {
       document.body.style.overflow          = prevOverflow
+=======
+    const prevOverflow  = document.body.style.overflow
+    const prevOverscroll = document.body.style.overscrollBehavior
+    document.body.style.overflow         = 'hidden'
+    document.body.style.overscrollBehavior = 'none'
+    return () => {
+      document.body.style.overflow         = prevOverflow
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
       document.body.style.overscrollBehavior = prevOverscroll
     }
   }, [])
@@ -106,7 +115,11 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
   const loadError = recipe._loadError
 
   return (
+<<<<<<< HEAD
     /* Backdrop — wheel events stopped so background page can't scroll */
+=======
+    /* Backdrop */
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
     <div
       className="fixed inset-0 z-50 bg-base/90 backdrop-blur-sm flex items-end justify-center overflow-hidden"
       onClick={e => e.target === e.currentTarget && onClose()}
@@ -116,7 +129,11 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
       {/* Sheet — flex column so only the body scrolls */}
       <div
         className="w-full max-w-lg bg-surface border border-border rounded-t-2xl flex flex-col animate-slide-up"
+<<<<<<< HEAD
         style={{ maxHeight: '92dvh' }}
+=======
+        style={{ maxHeight: '90dvh' }}
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
       >
         {/* Drag handle — never scrolls away */}
         <div className="flex justify-center pt-3 pb-1 flex-shrink-0">
@@ -124,7 +141,11 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
         </div>
 
         {/* Scrollable body */}
+<<<<<<< HEAD
         <div ref={scrollRef} className="overflow-y-auto overscroll-contain flex-1">
+=======
+        <div className="overflow-y-auto overscroll-contain flex-1">
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
           {/* Image */}
           {recipe.image && (
             <div className="relative h-56 overflow-hidden flex-shrink-0">
@@ -156,11 +177,14 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
                   <span className="flex items-center gap-1"><Users size={11} /> {recipe.servings} servings</span>
                 )}
                 {recipe.rating > 0 && <StarRating rating={recipe.rating} size={12} />}
+<<<<<<< HEAD
                 {recipe.complexity > 0 && (
                   <span className="bg-raised border border-border px-2 py-0.5 rounded-full text-cream/60">
                     {COMPLEXITY_LEVELS.find(c => c.value === recipe.complexity)?.label ?? ''}
                   </span>
                 )}
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
               </div>
 
               {recipe.description && (
@@ -176,7 +200,11 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
                 <Loader size={20} className="animate-spin text-gold/60" />
                 <p className="text-xs font-body">Fetching full recipe…</p>
                 <div className="w-full space-y-2 mt-2">
+<<<<<<< HEAD
                   {[1, 2, 3, 4].map(i => (
+=======
+                  {[1,2,3,4].map(i => (
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
                     <div key={i} className="flex gap-2 items-center">
                       <div className="w-1.5 h-1.5 rounded-full bg-gold/20 flex-shrink-0" />
                       <div className="skeleton h-3 rounded flex-1" style={{ opacity: 0.6 - i * 0.1 }} />
@@ -193,12 +221,19 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
               </div>
             )}
 
+<<<<<<< HEAD
             {/* Ingredients — all of them */}
             {!isLoading && recipe.ingredients?.length > 0 && (
               <section>
                 <h3 className="font-display text-sm text-gold/80 uppercase tracking-widest mb-3">
                   Ingredients
                 </h3>
+=======
+            {/* Ingredients */}
+            {!isLoading && recipe.ingredients?.length > 0 && (
+              <section>
+                <h3 className="font-display text-sm text-gold/80 uppercase tracking-widest mb-3">Ingredients</h3>
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
                 <ul className="space-y-1.5">
                   {recipe.ingredients.map((ing, i) => (
                     <li key={i} className="flex items-start gap-2 text-sm text-cream/80">
@@ -213,21 +248,36 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
               </section>
             )}
 
+<<<<<<< HEAD
             {/* Steps — all of them */}
+=======
+            {/* Steps */}
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
             {!isLoading && recipe.steps?.length > 0 && (
               <section>
                 <h3 className="font-display text-sm text-gold/80 uppercase tracking-widest mb-3">Method</h3>
                 <ol className="space-y-3">
+<<<<<<< HEAD
                   {recipe.steps.map((step, i) => (
+=======
+                  {recipe.steps.slice(0, 3).map((step, i) => (
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
                     <li key={i} className="flex gap-3 text-sm text-cream/70 leading-relaxed">
                       <span className="step-bubble flex-shrink-0">{i + 1}</span>
                       <span className="pt-1">{step}</span>
                     </li>
                   ))}
+<<<<<<< HEAD
+=======
+                  {recipe.steps.length > 3 && (
+                    <p className="text-xs text-cream/30 pl-11">+{recipe.steps.length - 3} more steps</p>
+                  )}
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
                 </ol>
               </section>
             )}
 
+<<<<<<< HEAD
             {/* ── Your rating & complexity (only for saved recipes) ── */}
             {isSaved && recipe.id && onUpdate && (
               <>
@@ -255,6 +305,8 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
               </>
             )}
 
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
             {/* Actions */}
             <div className="flex gap-3 pt-2">
               <button

@@ -1,11 +1,18 @@
+<<<<<<< HEAD
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
+=======
+import { useState, useMemo, useRef, useCallback } from 'react'
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
 import { Calendar, Plus, Trash2, ChefHat, ShoppingCart, Check, X, GripVertical } from 'lucide-react'
 import { format, addDays, startOfWeek, isSameDay, parseISO } from 'date-fns'
 import { PageHeader, EmptyState, DecoDivider, HouseBadge } from '../components/DecoFrame'
 import { useMealPlan, useRecipes, useGroceryLists } from '../hooks/useFirestore'
 import { useNavigate } from 'react-router-dom'
 import { buildGroceryList } from '../services/recipeService'
+<<<<<<< HEAD
 import RecipeDetailModal from '../components/RecipeDetailModal'
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
 
 // ── Genre derivation from recipe title ───────────────────────────────────────
 const GENRE_PATTERNS = [
@@ -30,7 +37,11 @@ function getGenre(title = '') {
 // ── Main page ────────────────────────────────────────────────────────────────
 export default function MealPlanPage() {
   const { plans, loading, removePlan, updatePlan } = useMealPlan()
+<<<<<<< HEAD
   const { recipes, updateRecipe } = useRecipes()
+=======
+  const { recipes } = useRecipes()
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
   const { lists, createList, mergeIntoList, removePlanFromList } = useGroceryLists()
   const navigate = useNavigate()
 
@@ -42,6 +53,10 @@ export default function MealPlanPage() {
   const [draggingId,  setDraggingId]  = useState(null)
   const [dragOverDate, setDragOverDate] = useState(null)
   const dragStateRef = useRef({ draggingId: null, dragOverDate: null })
+
+  // Drag state
+  const [draggingId, setDraggingId] = useState(null)
+  const [dragOverDate, setDragOverDate] = useState(null)
 
   // Build the 7-day week
   const weekStart = startOfWeek(addDays(new Date(), weekOffset * 7), { weekStartsOn: 1 })
@@ -96,6 +111,7 @@ export default function MealPlanPage() {
     await mergeIntoList(plan.id, items)
   }, [recipes, mergeIntoList])
 
+<<<<<<< HEAD
   const handleRemoveFromGrocery = useCallback(async (plan) => {
     const recipe = recipes.find(r => r.id === plan.recipeId)
     // Pass recipeId so the hook removes the actual items; falls back gracefully if not found
@@ -113,11 +129,24 @@ export default function MealPlanPage() {
     setDraggingId(planId)
     e.dataTransfer.effectAllowed = 'move'
     requestAnimationFrame(() => { e.target.style.opacity = '0.4' })
+=======
+  // ── Drag handlers ─────────────────────────────────────────────────────────
+  const handleDragStart = (e, planId) => {
+    setDraggingId(planId)
+    e.dataTransfer.effectAllowed = 'move'
+    // Slight delay so the drag image renders before opacity change
+    requestAnimationFrame(() => {
+      e.target.style.opacity = '0.4'
+    })
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
   }
 
   const handleDragEnd = (e) => {
     e.target.style.opacity = ''
+<<<<<<< HEAD
     dragStateRef.current = { draggingId: null, dragOverDate: null }
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
     setDraggingId(null)
     setDragOverDate(null)
   }
@@ -125,17 +154,24 @@ export default function MealPlanPage() {
   const handleDragOver = (e, dateKey) => {
     e.preventDefault()
     e.dataTransfer.dropEffect = 'move'
+<<<<<<< HEAD
     dragStateRef.current.dragOverDate = dateKey
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
     setDragOverDate(dateKey)
   }
 
   const handleDragLeave = () => {
+<<<<<<< HEAD
     dragStateRef.current.dragOverDate = null
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
     setDragOverDate(null)
   }
 
   const handleDrop = async (e, dateKey) => {
     e.preventDefault()
+<<<<<<< HEAD
     const { draggingId: id } = dragStateRef.current
     dragStateRef.current = { draggingId: null, dragOverDate: null }
     setDragOverDate(null)
@@ -143,10 +179,18 @@ export default function MealPlanPage() {
     const plan = plans.find(p => p.id === id)
     if (plan && plan.date !== dateKey) {
       await updatePlan(id, { date: dateKey })
+=======
+    setDragOverDate(null)
+    if (!draggingId) return
+    const plan = plans.find(p => p.id === draggingId)
+    if (plan && plan.date !== dateKey) {
+      await updatePlan(draggingId, { date: dateKey })
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
     }
     setDraggingId(null)
   }
 
+<<<<<<< HEAD
   // ── Touch drag handlers (mobile) ──────────────────────────────────────────
   const touchStartRef = useRef(null)
 
@@ -208,6 +252,8 @@ export default function MealPlanPage() {
     }
   }, [draggingId, handleTouchMove, handleTouchEnd])
 
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
   return (
     <div className="animate-fade-in">
       <PageHeader
@@ -241,13 +287,20 @@ export default function MealPlanPage() {
         {days.map(day => {
           const key   = format(day, 'yyyy-MM-dd')
           const meals = plansByDate[key] || []
+<<<<<<< HEAD
           const isToday    = isSameDay(day, new Date())
+=======
+          const isToday   = isSameDay(day, new Date())
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
           const isDragOver = dragOverDate === key
 
           return (
             <div
               key={key}
+<<<<<<< HEAD
               data-date-key={key}
+=======
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
               className={`card transition-all duration-150
                 ${isToday ? 'border-gold/30 shadow-gold' : ''}
                 ${isDragOver ? 'border-pink/50 bg-pink/5 shadow-[0_0_0_1px_rgba(232,98,138,0.3)]' : ''}`}
@@ -283,6 +336,7 @@ export default function MealPlanPage() {
                       key={plan.id}
                       plan={plan}
                       isAdded={addedPlanIds.has(plan.id)}
+<<<<<<< HEAD
                       onView={() => handleViewRecipe(plan)}
                       onCook={() => navigate('/cook', { state: { planId: plan.id } })}
                       onRemove={() => removePlan(plan.id)}
@@ -291,6 +345,14 @@ export default function MealPlanPage() {
                       onDragStart={handleDragStart}
                       onDragEnd={handleDragEnd}
                       onTouchStart={handleTouchStart}
+=======
+                      onCook={() => navigate('/cook', { state: { planId: plan.id } })}
+                      onRemove={() => removePlan(plan.id)}
+                      onAddGrocery={() => handleAddToGrocery(plan)}
+                      onRemoveGrocery={() => removePlanFromList(plan.id)}
+                      onDragStart={handleDragStart}
+                      onDragEnd={handleDragEnd}
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
                     />
                   ))}
                 </div>
@@ -360,6 +422,88 @@ function MealItem({ plan, isAdded, onView, onCook, onRemove, onAddGrocery, onRem
           <HouseBadge house={plan.assignedTo} size="xs" />
         </div>
       </button>
+
+      {/* Action buttons */}
+      <div className="flex gap-1 flex-shrink-0">
+        {/* Add / remove grocery toggle */}
+        <button
+          onClick={handleGroceryToggle}
+          disabled={busyGrocery}
+          title={isAdded ? 'Remove from grocery list' : 'Add to grocery list'}
+          className={`btn-icon w-7 h-7 transition-all
+            ${isAdded
+              ? 'text-gold border-gold/30 bg-gold/10 hover:text-pink hover:border-pink/30 hover:bg-pink/10'
+              : 'text-cream/30 hover:text-gold'}`}
+        >
+          {busyGrocery
+            ? <span className="text-[10px]">…</span>
+            : isAdded
+              ? <Check size={12} />
+              : <ShoppingCart size={12} />
+          }
+        </button>
+
+        {/* Cook */}
+        <button
+          onClick={onCook}
+          className="btn-icon w-7 h-7 text-cream/40 hover:text-gold"
+          title="Cook this"
+        >
+          <ChefHat size={13} />
+        </button>
+
+        {/* Remove */}
+        <button
+          onClick={onRemove}
+          className="btn-icon w-7 h-7 text-cream/30 hover:text-pink"
+          title="Remove"
+        >
+          <Trash2 size={13} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ── Single meal row ───────────────────────────────────────────────────────────
+function MealItem({ plan, isAdded, onCook, onRemove, onAddGrocery, onRemoveGrocery, onDragStart, onDragEnd }) {
+  const [busyGrocery, setBusyGrocery] = useState(false)
+
+  const handleGroceryToggle = async () => {
+    if (busyGrocery) return
+    setBusyGrocery(true)
+    try {
+      if (isAdded) await onRemoveGrocery()
+      else         await onAddGrocery()
+    } finally {
+      setBusyGrocery(false)
+    }
+  }
+
+  return (
+    <div
+      draggable
+      onDragStart={e => onDragStart(e, plan.id)}
+      onDragEnd={onDragEnd}
+      className="flex items-center gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing group"
+    >
+      {/* Drag handle */}
+      <GripVertical size={12} className="text-cream/15 group-hover:text-cream/30 flex-shrink-0 transition-colors" />
+
+      {/* Image */}
+      {plan.recipeImage
+        ? <img src={plan.recipeImage} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+        : <div className="w-10 h-10 rounded-lg bg-raised flex items-center justify-center text-lg flex-shrink-0">🍴</div>
+      }
+
+      {/* Title + meta */}
+      <div className="flex-1 min-w-0">
+        <p className="text-sm font-display text-cream truncate">{plan.recipeTitle}</p>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] text-cream/30">{plan.servings} servings</span>
+          <HouseBadge house={plan.assignedTo} size="xs" />
+        </div>
+      </div>
 
       {/* Action buttons */}
       <div className="flex gap-1 flex-shrink-0">

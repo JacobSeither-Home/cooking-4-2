@@ -1,23 +1,23 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChefHat, ChevronLeft, ChevronRight, Check, Timer, ExternalLink } from 'lucide-react'
-import { PageHeader, DecoDivider, DecoCornerFrame } from '../components/DecoFrame'
+import { ChefHat, ChevronLeft, ChevronRight, Check, ExternalLink } from 'lucide-react'
+import { PageHeader, DecoDivider, DecoCornerFrame, DecoSunburst } from '../components/DecoFrame'
 import { useMealPlan, useRecipes } from '../hooks/useFirestore'
 
 export default function CookPage() {
   const location  = useLocation()
   const navigate  = useNavigate()
-  const { plans } = useMealPlan()
-  const { recipes } = useRecipes()
+  const { plans, loading: plansLoading } = useMealPlan()
+  const { recipes, loading: recipesLoading } = useRecipes()
 
   const planId = location.state?.planId
   const plan   = plans.find(p => p.id === planId)
   const recipe = plan ? recipes.find(r => r.id === plan.recipeId) : null
 
-  const [step,     setStep]     = useState(0)
-  const [checked,  setChecked]  = useState(new Set())
-  const [timer,    setTimer]    = useState(null)    // seconds
-  const [running,  setRunning]  = useState(false)
+  const [step,    setStep]    = useState(0)
+  const [checked, setChecked] = useState(new Set())
+  const [timer,   setTimer]   = useState(null)
+  const [running, setRunning] = useState(false)
 
   // Timer countdown
   useEffect(() => {
@@ -33,6 +33,16 @@ export default function CookPage() {
     return `${m}:${sec.toString().padStart(2, '0')}`
   }
 
+  // ── Loading state ────────────────────────────────────────────────────────
+  if (plansLoading || recipesLoading) {
+    return (
+      <div className="min-h-screen bg-base flex items-center justify-center">
+        <DecoSunburst size={48} className="animate-shimmer" />
+      </div>
+    )
+  }
+
+  // ── No recipe found (after loading is done) ──────────────────────────────
   if (!recipe) {
     return (
       <div className="animate-fade-in">
@@ -136,24 +146,15 @@ export default function CookPage() {
 
             {/* Timer */}
             <div className="flex items-center gap-3 pt-1">
-              <button
-                onClick={() => { setTimer(5 * 60); setRunning(false) }}
-                className="text-[10px] text-cream/30 hover:text-cream/60 border border-border rounded px-2 py-1"
-              >
-                5 min
-              </button>
-              <button
-                onClick={() => { setTimer(10 * 60); setRunning(false) }}
-                className="text-[10px] text-cream/30 hover:text-cream/60 border border-border rounded px-2 py-1"
-              >
-                10 min
-              </button>
-              <button
-                onClick={() => { setTimer(15 * 60); setRunning(false) }}
-                className="text-[10px] text-cream/30 hover:text-cream/60 border border-border rounded px-2 py-1"
-              >
-                15 min
-              </button>
+              {[5, 10, 15].map(min => (
+                <button
+                  key={min}
+                  onClick={() => { setTimer(min * 60); setRunning(false) }}
+                  className="text-[10px] text-cream/30 hover:text-cream/60 border border-border rounded px-2 py-1"
+                >
+                  {min} min
+                </button>
+              ))}
               {timer !== null && (
                 <div className="flex items-center gap-2 ml-auto">
                   <span className={`font-mono text-sm font-medium ${timer < 60 ? 'text-pink' : 'text-gold'}`}>

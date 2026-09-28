@@ -107,8 +107,12 @@ export function useGroceryLists() {
     await deleteDoc(doc(db, 'groceryLists', id))
   }, [])
 
+<<<<<<< HEAD
   // Merge a single meal's grocery items into the most recent list (or create one).
   // Tracks recipeIds on each item so removal can target the right items later.
+=======
+  // Merge a single meal's grocery items into the most recent list (or create one)
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
   const mergeIntoList = useCallback(async (planId, newItems) => {
     if (lists.length === 0) {
       return addDoc(collection(db, 'groceryLists'), {
@@ -134,11 +138,15 @@ export function useGroceryLists() {
         const combined = ex.unit === item.unit
           ? String(qa + qb)
           : `${ex.quantity || ''} + ${item.quantity || ''}`.trim().replace(/^\+\s*/, '')
+<<<<<<< HEAD
         // Union recipeIds so we can track which recipes contributed this item
         const mergedRecipeIds = [
           ...new Set([...(ex.recipeIds || []), ...(item.recipeIds || [])])
         ]
         existing[idx] = { ...ex, quantity: combined, recipeIds: mergedRecipeIds }
+=======
+        existing[idx] = { ...ex, quantity: combined }
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
       } else {
         existing.push(item)
       }
@@ -150,6 +158,7 @@ export function useGroceryLists() {
     })
   }, [lists, user])
 
+<<<<<<< HEAD
   // Remove a plan's ingredients from all lists.
   // Items whose recipeIds only included this recipe are removed entirely.
   // Items shared with other recipes just have this recipeId stripped.
@@ -177,6 +186,16 @@ export function useGroceryLists() {
         mealPlanIds: arrayRemove(planId),
       })
     }))
+=======
+  // Remove a plan's association from all lists (items stay, just delinks the plan)
+  const removePlanFromList = useCallback(async (planId) => {
+    const matching = lists.filter(l => l.mealPlanIds?.includes(planId))
+    await Promise.all(matching.map(l =>
+      updateDoc(doc(db, 'groceryLists', l.id), {
+        mealPlanIds: arrayRemove(planId),
+      })
+    ))
+>>>>>>> 15277a8f16f3af918ae5e6498fd926ae53821ee3
   }, [lists])
 
   return { lists, loading, createList, toggleItem, deleteList, mergeIntoList, removePlanFromList }
