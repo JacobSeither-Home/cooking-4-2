@@ -33,7 +33,11 @@ export function useRecipes() {
     await deleteDoc(doc(db, 'recipes', id))
   }, [])
 
-  return { recipes, loading, saveRecipe, deleteRecipe }
+  const updateRecipe = useCallback(async (id, data) => {
+    await updateDoc(doc(db, 'recipes', id), data)
+  }, [])
+
+  return { recipes, loading, saveRecipe, deleteRecipe, updateRecipe }
 }
 
 // ── Meal Plan ─────────────────────────────────────────────────────────────────
@@ -103,7 +107,79 @@ export function useGroceryLists() {
     await deleteDoc(doc(db, 'groceryLists', id))
   }, [])
 
-  return { lists, loading, createList, toggleItem, deleteList }
+  // Merge a single meal's grocery items into the most recent list (or create one).
+  // Tracks recipeIds on each item so removal can target the right items later.
+  const mergeIntoList = useCallback(async (planId, newItems) => {
+    if (lists.length === 0) {
+      return addDoc(collection(db, 'groceryLists'), {
+        name: 'My Grocery List',
+        mealPlanIds: [planId],
+        items: newItems,
+        createdBy: user.uid,
+        createdAt: serverTimestamp(),
+      })
+    }
+
+    // Merge into most recent list
+    const target  = lists[0]
+    const listRef = doc(db, 'groceryLists', target.id)
+    const existing = [...(target.items || [])]
+
+    for (const item of newItems) {
+      const idx = existing.findIndex(i => i.ingredient === item.ingredient)
+      if (idx >= 0) {
+        const ex = existing[idx]
+        const qa = parseFloat(ex.quantity) || 0
+        const qb = parseFloat(item.quantity) || 0
+        const combined = ex.unit === item.unit
+          ? String(qa + qb)
+          : `${ex.quantity || ''} + ${item.quantity || ''}`.trim().replace(/^\+\s*/, '')
+        // Union recipeIds so we can track which recipes contributed this item
+        const mergedRecipeIds = [
+          ...new Set([...(ex.recipeIds || []), ...(item.recipeIds || [])])
+        ]
+        existing[idx] = { ...ex, quantity: combined, recipeIds: mergedRecipeIds }
+      } else {
+        existing.push(item)
+      }
+    }
+
+    await updateDoc(listRef, {
+      items: existing,
+      mealPlanIds: arrayUnion(planId),
+    })
+  }, [lists, user])
+
+  // Remove a plan's ingredients from all lists.
+  // Items whose recipeIds only included this recipe are removed entirely.
+  // Items shared with other recipes just have this recipeId stripped.
+  // Falls back to just delinking the plan for items that predate recipeId tracking.
+  const removePlanFromList = useCallback(async (planId, recipeId) => {
+    const matching = lists.filter(l => l.mealPlanIds?.includes(planId))
+    await Promise.all(matching.map(async l => {
+      let updatedItems = l.items
+      if (recipeId) {
+        updatedItems = l.items
+          .map(item => {
+            const ids = item.recipeIds || []
+            // Item not linked to this recipe — leave it alone
+            if (!ids.includes(recipeId)) return item
+            const remaining = ids.filter(id => id !== recipeId)
+            // No other recipes claim this item — remove it
+            if (remaining.length === 0) return null
+            // Other recipes still need it — just delink this recipe
+            return { ...item, recipeIds: remaining }
+          })
+          .filter(Boolean)
+      }
+      await updateDoc(doc(db, 'groceryLists', l.id), {
+        items: updatedItems,
+        mealPlanIds: arrayRemove(planId),
+      })
+    }))
+  }, [lists])
+
+  return { lists, loading, createList, toggleItem, deleteList, mergeIntoList, removePlanFromList }
 }
 
 // ── Pantry ────────────────────────────────────────────────────────────────────
@@ -172,7 +248,6 @@ export function useSites() {
 
 // ── Default recipe sites ──────────────────────────────────────────────────────
 export const DEFAULT_SITES = [
-  { id: 'nytcooking',      domain: 'cooking.nytimes.com',    name: 'NYT Cooking',        searchPath: '/search?q=', enabled: true, genres: ['all'], minRating: 0 },
   { id: 'seriouseats',     domain: 'www.seriouseats.com',    name: 'Serious Eats',        searchPath: '/search?q=', enabled: true, genres: ['all'], minRating: 0 },
   { id: 'budgetbytes',     domain: 'www.budgetbytes.com',    name: 'Budget Bytes',        searchPath: '/?s=',       enabled: true, genres: ['all'], minRating: 0 },
   { id: 'halfbakedharvest',domain: 'www.halfbakedharvest.com',name: 'Half Baked Harvest', searchPath: '/?s=',       enabled: true, genres: ['all'], minRating: 0 },

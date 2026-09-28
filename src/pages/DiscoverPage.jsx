@@ -1,5 +1,22 @@
 import { useState, useCallback } from 'react'
-import { Search, Link2, X, Plus, Sparkles } from 'lucide-react'
+import { Search, Link2, X, Sparkles } from 'lucide-react'
+
+// ── Spelling suggestion via Datamuse (free, no key) ───────────────────────────
+async function suggestSpelling(query) {
+  const words = query.trim().split(/\s+/)
+  try {
+    const corrected = await Promise.all(words.map(async (word) => {
+      if (word.length < 4) return word   // skip short words like "and", "for"
+      const res  = await fetch(`https://api.datamuse.com/words?sp=${encodeURIComponent(word)}&max=1`)
+      const data = await res.json()
+      return (data.length > 0 && data[0].word !== word.toLowerCase()) ? data[0].word : word
+    }))
+    const suggestion = corrected.join(' ')
+    return suggestion.toLowerCase() !== query.toLowerCase() ? suggestion : null
+  } catch {
+    return null
+  }
+}
 import { PageHeader, EmptyState, SkeletonCard, DecoDivider } from '../components/DecoFrame'
 import RecipeCard from '../components/RecipeCard'
 import { useRecipes, useSites } from '../hooks/useFirestore'
@@ -9,18 +26,19 @@ import { useMealPlan } from '../hooks/useFirestore'
 import RecipeDetailModal from '../components/RecipeDetailModal'
 
 export default function DiscoverPage() {
-  const { recipes, saveRecipe, deleteRecipe } = useRecipes()
+  const { recipes, saveRecipe, deleteRecipe, updateRecipe } = useRecipes()
   const { sites }  = useSites()
   const { plans }  = useMealPlan()
 
-  const [query,   setQuery]   = useState('')
-  const [results, setResults] = useState([])
-  const [urlInput, setUrlInput] = useState('')
+  const [query,      setQuery]      = useState('')
+  const [results,    setResults]    = useState([])
+  const [urlInput,   setUrlInput]   = useState('')
   const [showUrlBar, setShowUrlBar] = useState(false)
-  const [searching, setSearching] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const [error,    setError]   = useState(null)
-  const [selected, setSelected] = useState(null)  // recipe to show in modal
+  const [searching,  setSearching]  = useState(false)
+  const [importing,  setImporting]  = useState(false)
+  const [error,      setError]      = useState(null)
+  const [selected,   setSelected]   = useState(null)  // recipe to show in modal
+  const [suggestion, setSuggestion] = useState(null)  // spelling suggestion
 
   const savedIds = new Set(recipes.map(r => r.sourceUrl))
 
@@ -29,21 +47,37 @@ export default function DiscoverPage() {
   const plannedRecipes   = recipes.filter(r => plannedRecipeIds.has(r.id))
   const recommendations  = getRecommendations(plannedRecipes, recipes, 5)
 
-  const handleSearch = useCallback(async (e) => {
-    e.preventDefault()
-    if (!query.trim()) return
+  const runSearch = useCallback(async (q) => {
     setSearching(true)
     setError(null)
     setResults([])
+    setSuggestion(null)
     try {
-      const data = await searchRecipes(query, sites)
+      const [data, spell] = await Promise.all([
+        searchRecipes(q, sites),
+        suggestSpelling(q),
+      ])
       setResults(data)
+      // Only surface spelling suggestion if results look thin (< 3) or query differs
+      if (spell && data.length < 3) setSuggestion(spell)
     } catch (err) {
       setError(err.message)
     } finally {
       setSearching(false)
     }
-  }, [query, sites])
+  }, [sites])
+
+  const handleSearch = useCallback(async (e) => {
+    e.preventDefault()
+    if (!query.trim()) return
+    await runSearch(query)
+  }, [query, runSearch])
+
+  const handleSuggestionClick = useCallback(async (spell) => {
+    setQuery(spell)
+    setSuggestion(null)
+    await runSearch(spell)
+  }, [runSearch])
 
   const handleImportUrl = useCallback(async () => {
     if (!urlInput.trim()) return
@@ -61,9 +95,47 @@ export default function DiscoverPage() {
     }
   }, [urlInput])
 
+  // Clicking a search result: show a preview immediately, fetch the full recipe in the background
+  const handleSelectRecipe = useCallback(async (recipe) => {
+    // Normalize field names — search results use 'url'/'site', saved recipes use 'sourceUrl'/'sourceSite'
+    const normalized = {
+      ...recipe,
+      sourceUrl:  recipe.sourceUrl  || recipe.url,
+      sourceSite: recipe.sourceSite || recipe.site,
+    }
+
+    // Saved recipes already have full data — open directly
+    if (recipe.ingredients?.length > 0) {
+      setSelected(normalized)
+      return
+    }
+
+    // Search result stub: show preview immediately, then fill in full recipe
+    setSelected({ ...normalized, _loading: true })
+    try {
+      const full = await importRecipeFromUrl(normalized.sourceUrl)
+      // Merge so we keep sourceUrl/sourceSite even if the worker response uses different names
+      setSelected({
+        ...full,
+        sourceUrl:  full.sourceUrl  || normalized.sourceUrl,
+        sourceSite: full.sourceSite || normalized.sourceSite,
+        image:      full.image      || normalized.image,
+      })
+    } catch (err) {
+      // Keep the partial preview visible; show error inside the modal
+      setSelected(prev => ({ ...prev, _loading: false, _loadError: err.message }))
+    }
+  }, [])
+
   const handleSave = useCallback(async (recipe) => {
     await saveRecipe(recipe)
   }, [saveRecipe])
+
+  const handleUpdateRecipe = useCallback(async (data) => {
+    if (!selected?.id) return
+    await updateRecipe(selected.id, data)
+    setSelected(prev => ({ ...prev, ...data }))
+  }, [selected, updateRecipe])
 
   const tabs = results.length > 0 ? 'results' : 'saved'
   const displayRecipes = tabs === 'results' ? results : recipes
@@ -85,8 +157,9 @@ export default function DiscoverPage() {
               type="text"
               placeholder="Search recipes across your sites…"
               value={query}
-              onChange={e => setQuery(e.target.value)}
+              onChange={e => { setQuery(e.target.value); setSuggestion(null) }}
               className="w-full pl-9 pr-4"
+              spellCheck
             />
           </div>
           <button type="submit" className="btn-gold px-4">Go</button>
@@ -131,6 +204,21 @@ export default function DiscoverPage() {
           </div>
         )}
 
+        {/* Spelling suggestion */}
+        {suggestion && !searching && (
+          <div className="flex items-center gap-2 text-xs text-cream/50 animate-fade-in">
+            <Sparkles size={11} className="text-gold/60 flex-shrink-0" />
+            <span>Did you mean</span>
+            <button
+              onClick={() => handleSuggestionClick(suggestion)}
+              className="text-gold underline underline-offset-2 hover:text-gold/80 transition-colors"
+            >
+              {suggestion}
+            </button>
+            <span>?</span>
+          </div>
+        )}
+
         {/* Recommendations (only when planning and have saved recipes) */}
         {recommendations.length > 0 && !results.length && (
           <div className="mt-2">
@@ -146,7 +234,7 @@ export default function DiscoverPage() {
                   saved={true}
                   showBadge="recommend"
                   sharedCount={sharedIngredients.length}
-                  onClick={() => setSelected(recipe)}
+                  onClick={() => handleSelectRecipe(recipe)}
                 />
               ))}
             </div>
@@ -179,7 +267,7 @@ export default function DiscoverPage() {
                 recipe={recipe}
                 saved={savedIds.has(recipe.sourceUrl || recipe.url)}
                 onSave={() => handleSave(recipe)}
-                onClick={() => setSelected(recipe)}
+                onClick={() => handleSelectRecipe(recipe)}
               />
             ))}
           </div>
@@ -193,6 +281,7 @@ export default function DiscoverPage() {
           isSaved={savedIds.has(selected.sourceUrl || selected.url)}
           onSave={() => handleSave(selected)}
           onClose={() => setSelected(null)}
+          onUpdate={handleUpdateRecipe}
         />
       )}
     </div>
