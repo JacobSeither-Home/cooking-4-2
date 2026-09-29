@@ -6,6 +6,31 @@ import { useMealPlan, useRecipes, useGroceryLists } from '../hooks/useFirestore'
 import { useNavigate } from 'react-router-dom'
 import { buildGroceryList } from '../services/recipeService'
 import RecipeDetailModal from '../components/RecipeDetailModal'
+
+// ── Genre derivation from recipe title ───────────────────────────────────────
+const GENRE_PATTERNS = [
+  { id: 'pasta',      label: 'Pasta',      re: /pasta|spaghetti|linguine|fettuccine|penne|rigatoni|lasagna|noodle|ramen/i },
+  { id: 'chicken',    label: 'Chicken',    re: /chicken|poultry|turkey/i },
+  { id: 'beef',       label: 'Beef',       re: /beef|steak|burger|meatball|brisket/i },
+  { id: 'seafood',    label: 'Seafood',    re: /fish|salmon|tuna|shrimp|seafood|cod|halibut|scallop|crab|lobster/i },
+  { id: 'vegetarian', label: 'Veg',        re: /vegetarian|vegan|tofu|tempeh|lentil|bean|chickpea|veggie/i },
+  { id: 'salad',      label: 'Salad',      re: /salad/i },
+  { id: 'soup',       label: 'Soup',       re: /soup|stew|chowder|chili|bisque|broth/i },
+  { id: 'breakfast',  label: 'Breakfast',  re: /breakfast|pancake|waffle|omelette|egg|brunch|frittata/i },
+  { id: 'pork',       label: 'Pork',       re: /pork|bacon|sausage|ham|ribs/i },
+]
+
+function getGenre(title = '') {
+  for (const { id, re } of GENRE_PATTERNS) {
+    if (re.test(title)) return id
+  }
+  return null
+}
+
+// ── Main page ────────────────────────────────────────────────────────────────
+export default function MealPlanPage() {
+  const { plans, loading, removePlan, updatePlan } = useMealPlan()
+  const { recipes, updateRecipe } = useRecipes()
   const { lists, createList, mergeIntoList, removePlanFromList } = useGroceryLists()
   const navigate = useNavigate()
 
@@ -17,10 +42,6 @@ import RecipeDetailModal from '../components/RecipeDetailModal'
   const [draggingId,  setDraggingId]  = useState(null)
   const [dragOverDate, setDragOverDate] = useState(null)
   const dragStateRef = useRef({ draggingId: null, dragOverDate: null })
-
-  // Drag state
-  const [draggingId, setDraggingId] = useState(null)
-  const [dragOverDate, setDragOverDate] = useState(null)
 
   // Build the 7-day week
   const weekStart = startOfWeek(addDays(new Date(), weekOffset * 7), { weekStartsOn: 1 })
@@ -97,11 +118,31 @@ import RecipeDetailModal from '../components/RecipeDetailModal'
   const handleDragEnd = (e) => {
     e.target.style.opacity = ''
     dragStateRef.current = { draggingId: null, dragOverDate: null }
+    setDraggingId(null)
+    setDragOverDate(null)
+  }
+
+  const handleDragOver = (e, dateKey) => {
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'move'
+    dragStateRef.current.dragOverDate = dateKey
     setDragOverDate(dateKey)
   }
 
   const handleDragLeave = () => {
     dragStateRef.current.dragOverDate = null
+    setDragOverDate(null)
+  }
+
+  const handleDrop = async (e, dateKey) => {
+    e.preventDefault()
+    const { draggingId: id } = dragStateRef.current
+    dragStateRef.current = { draggingId: null, dragOverDate: null }
+    setDragOverDate(null)
+    if (!id) return
+    const plan = plans.find(p => p.id === id)
+    if (plan && plan.date !== dateKey) {
+      await updatePlan(id, { date: dateKey })
     }
     setDraggingId(null)
   }
@@ -167,12 +208,89 @@ import RecipeDetailModal from '../components/RecipeDetailModal'
     }
   }, [draggingId, handleTouchMove, handleTouchEnd])
 
+  return (
+    <div className="animate-fade-in">
+      <PageHeader
+        title="Meal Plan"
+        subtitle={`${weekPlans.length} meal${weekPlans.length !== 1 ? 's' : ''} this week`}
+        icon={Calendar}
+        action={
+          weekPlans.length > 0 && (
+            <button
+              onClick={handleGenerateGroceryList}
+              disabled={generating}
+              className="btn-gold text-sm px-3 py-2 flex items-center gap-1.5"
+            >
+              <ShoppingCart size={14} />
+              {generating ? '…' : 'Grocery List'}
+            </button>
+          )
+        }
+      />
+
+      {/* Week navigator */}
+      <div className="px-4 flex items-center justify-between mb-3">
+        <button onClick={() => setWeekOffset(w => w - 1)} className="btn-icon w-7 h-7 text-xs">‹</button>
+        <span className="font-display text-sm text-cream/60">
+          {format(days[0], 'MMM d')} – {format(days[6], 'MMM d, yyyy')}
+        </span>
+        <button onClick={() => setWeekOffset(w => w + 1)} className="btn-icon w-7 h-7 text-xs">›</button>
+      </div>
+
+      <div className="px-4 space-y-2 pb-4">
+        {days.map(day => {
+          const key   = format(day, 'yyyy-MM-dd')
+          const meals = plansByDate[key] || []
+          const isToday    = isSameDay(day, new Date())
           const isDragOver = dragOverDate === key
 
           return (
             <div
               key={key}
               data-date-key={key}
+              className={`card transition-all duration-150
+                ${isToday ? 'border-gold/30 shadow-gold' : ''}
+                ${isDragOver ? 'border-pink/50 bg-pink/5 shadow-[0_0_0_1px_rgba(232,98,138,0.3)]' : ''}`}
+              onDragOver={e => handleDragOver(e, key)}
+              onDragLeave={handleDragLeave}
+              onDrop={e => handleDrop(e, key)}
+            >
+              {/* Day header */}
+              <div className={`flex items-center justify-between px-3 py-2 border-b border-border
+                ${isToday ? 'bg-gold/5' : 'bg-raised/50'}`}>
+                <div className="flex items-center gap-2">
+                  <span className={`font-display text-sm ${isToday ? 'text-gold' : 'text-cream/60'}`}>
+                    {format(day, 'EEE')}
+                  </span>
+                  <span className={`text-xs ${isToday ? 'text-gold/70' : 'text-cream/30'}`}>
+                    {format(day, 'MMM d')}
+                  </span>
+                  {isToday && <span className="tag-gold text-[9px] px-1 py-0">Today</span>}
+                </div>
+                <AddMealButton date={key} recipes={recipes} />
+              </div>
+
+              {/* Meals */}
+              {meals.length === 0 ? (
+                <div className={`px-3 py-3 text-xs italic font-body transition-colors
+                  ${isDragOver ? 'text-pink/40' : 'text-cream/20'}`}>
+                  {isDragOver ? 'Drop here' : 'No meals planned'}
+                </div>
+              ) : (
+                <div className="divide-y divide-border/50">
+                  {meals.map(plan => (
+                    <MealItem
+                      key={plan.id}
+                      plan={plan}
+                      isAdded={addedPlanIds.has(plan.id)}
+                      onView={() => handleViewRecipe(plan)}
+                      onCook={() => navigate('/cook', { state: { planId: plan.id } })}
+                      onRemove={() => removePlan(plan.id)}
+                      onAddGrocery={() => handleAddToGrocery(plan)}
+                      onRemoveGrocery={() => handleRemoveFromGrocery(plan)}
+                      onDragStart={handleDragStart}
+                      onDragEnd={handleDragEnd}
+                      onTouchStart={handleTouchStart}
                     />
                   ))}
                 </div>
@@ -285,88 +403,6 @@ function MealItem({ plan, isAdded, onView, onCook, onRemove, onAddGrocery, onRem
   )
 }
 
-// ── Single meal row ───────────────────────────────────────────────────────────
-function MealItem({ plan, isAdded, onCook, onRemove, onAddGrocery, onRemoveGrocery, onDragStart, onDragEnd }) {
-  const [busyGrocery, setBusyGrocery] = useState(false)
-
-  const handleGroceryToggle = async () => {
-    if (busyGrocery) return
-    setBusyGrocery(true)
-    try {
-      if (isAdded) await onRemoveGrocery()
-      else         await onAddGrocery()
-    } finally {
-      setBusyGrocery(false)
-    }
-  }
-
-  return (
-    <div
-      draggable
-      onDragStart={e => onDragStart(e, plan.id)}
-      onDragEnd={onDragEnd}
-      className="flex items-center gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing group"
-    >
-      {/* Drag handle */}
-      <GripVertical size={12} className="text-cream/15 group-hover:text-cream/30 flex-shrink-0 transition-colors" />
-
-      {/* Image */}
-      {plan.recipeImage
-        ? <img src={plan.recipeImage} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
-        : <div className="w-10 h-10 rounded-lg bg-raised flex items-center justify-center text-lg flex-shrink-0">🍴</div>
-      }
-
-      {/* Title + meta */}
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-display text-cream truncate">{plan.recipeTitle}</p>
-        <div className="flex items-center gap-2">
-          <span className="text-[11px] text-cream/30">{plan.servings} servings</span>
-          <HouseBadge house={plan.assignedTo} size="xs" />
-        </div>
-      </div>
-
-      {/* Action buttons */}
-      <div className="flex gap-1 flex-shrink-0">
-        {/* Add / remove grocery toggle */}
-        <button
-          onClick={handleGroceryToggle}
-          disabled={busyGrocery}
-          title={isAdded ? 'Remove from grocery list' : 'Add to grocery list'}
-          className={`btn-icon w-7 h-7 transition-all
-            ${isAdded
-              ? 'text-gold border-gold/30 bg-gold/10 hover:text-pink hover:border-pink/30 hover:bg-pink/10'
-              : 'text-cream/30 hover:text-gold'}`}
-        >
-          {busyGrocery
-            ? <span className="text-[10px]">…</span>
-            : isAdded
-              ? <Check size={12} />
-              : <ShoppingCart size={12} />
-          }
-        </button>
-
-        {/* Cook */}
-        <button
-          onClick={onCook}
-          className="btn-icon w-7 h-7 text-cream/40 hover:text-gold"
-          title="Cook this"
-        >
-          <ChefHat size={13} />
-        </button>
-
-        {/* Remove */}
-        <button
-          onClick={onRemove}
-          className="btn-icon w-7 h-7 text-cream/30 hover:text-pink"
-          title="Remove"
-        >
-          <Trash2 size={13} />
-        </button>
-      </div>
-    </div>
-  )
-}
-
 // ── Inline add-meal picker ────────────────────────────────────────────────────
 function AddMealButton({ date, recipes }) {
   const { addPlan } = useMealPlan()
@@ -420,7 +456,6 @@ function AddMealButton({ date, recipes }) {
   }
 
   return (
-    // Wrapper needed so the dropdown positions relative to the day card header row
     <div className="relative" onClick={e => e.stopPropagation()}>
       <button onClick={() => { setOpen(false); setSearch(''); setGenre(null) }}
               className="btn-icon w-6 h-6 text-cream/30 hover:text-pink">

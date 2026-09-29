@@ -12,7 +12,7 @@ function StarPicker({ value = 0, onChange }) {
       {[1, 2, 3, 4, 5].map(n => (
         <button
           key={n}
-          onClick={() => onChange(n === value ? 0 : n)}   // tap same star to clear
+          onClick={() => onChange(n === value ? 0 : n)}
           onMouseEnter={() => setHovered(n)}
           onMouseLeave={() => setHovered(0)}
           className="w-7 h-7 flex items-center justify-center text-xl transition-colors"
@@ -45,7 +45,7 @@ function ComplexityPicker({ value, onChange }) {
       {COMPLEXITY_LEVELS.map(({ value: v, label, emoji }) => (
         <button
           key={v}
-          onClick={() => onChange(v === value ? 0 : v)}   // tap same to clear
+          onClick={() => onChange(v === value ? 0 : v)}
           className={`flex items-center gap-1 text-[11px] px-2 py-1 rounded-full border transition-all
             ${value === v
               ? 'border-gold/50 bg-gold/10 text-gold'
@@ -161,6 +161,22 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
                     {COMPLEXITY_LEVELS.find(c => c.value === recipe.complexity)?.label ?? ''}
                   </span>
                 )}
+              </div>
+
+              {recipe.description && (
+                <p className="text-sm text-cream/60 mt-2 leading-relaxed">{recipe.description}</p>
+              )}
+            </div>
+
+            <DecoDivider />
+
+            {/* Loading state */}
+            {isLoading && (
+              <div className="flex flex-col items-center gap-3 py-6 text-cream/40">
+                <Loader size={20} className="animate-spin text-gold/60" />
+                <p className="text-xs font-body">Fetching full recipe…</p>
+                <div className="w-full space-y-2 mt-2">
+                  {[1, 2, 3, 4].map(i => (
                     <div key={i} className="flex gap-2 items-center">
                       <div className="w-1.5 h-1.5 rounded-full bg-gold/20 flex-shrink-0" />
                       <div className="skeleton h-3 rounded flex-1" style={{ opacity: 0.6 - i * 0.1 }} />
