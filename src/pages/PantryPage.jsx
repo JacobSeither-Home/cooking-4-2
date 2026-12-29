@@ -27,10 +27,11 @@ export default function PantryPage() {
     i.name?.toLowerCase().includes(search.toLowerCase())
   )
 
-  // Group by category
+  // Group by category. Always worked out from the name, so items saved before a
+  // category existed still land in the right group.
   const grouped = {}
   for (const item of filtered) {
-    const cat = item.category || categorizeIngredient(item.name)
+    const cat = categorizeIngredient(item.name || '', { inPantry: true })
     if (!grouped[cat]) grouped[cat] = []
     grouped[cat].push(item)
   }
@@ -85,7 +86,7 @@ export default function PantryPage() {
             onAdd={async (item) => {
               await pantry.addItem({
                 ...item,
-                category: categorizeIngredient(item.name),
+                category: categorizeIngredient(item.name, { inPantry: true }),
               })
               setAdding(false)
             }}

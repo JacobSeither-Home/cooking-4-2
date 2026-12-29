@@ -10,6 +10,7 @@ const CATEGORY_LABELS = {
   dairy:    '🧀 Dairy',
   grains:   '🌾 Grains',
   pantry:   '🫙 Pantry',
+  spices:   '🧂 Spices',
   frozen:   '🧊 Frozen',
   other:    '📦 Other',
 }

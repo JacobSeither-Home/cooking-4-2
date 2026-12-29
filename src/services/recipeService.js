@@ -43,8 +43,34 @@ const CATEGORY_MAP = {
   other:      [],
 }
 
-export function categorizeIngredient(name) {
+// ── Spices ────────────────────────────────────────────────────────────────────
+// Checked before the keyword map, which would file "ground cloves" under protein
+// and "garlic powder" under produce.
+const HERBS = 'basil|parsley|thyme|rosemary|oregano|sage|dill|mint|tarragon|marjoram|cilantro|chives?'
+const SPICE_BLEND   = /\b(seasoning|spice mix|spice rub|dry rub)\b/
+const NOT_A_SPICE   = /\b(fresh|sauce|paste|vinegar|broth|stock|bouillon|butter|cream|cheese|chocolate|bread|rolls?|cereal|chips|crackers|nuts|peanuts|beans?|tomato(es)?|beef|pork|chicken|turkey|sausage|bacon|fish|salmon|shrimp|(no|low|reduced|less)[- ]salt)\b/
+const SPICE = new RegExp(`\\b(${[
+  '(chill?i|chile|garlic|onion|curry|mustard|ginger|cayenne) powder', '(garlic|onion|celery|sea|kosher|table) salt', 'salt',
+  'cumin', 'paprika', 'turmeric', 'cinnamon', 'nutmeg', 'allspice', 'cardamom', 'coriander', 'cayenne', 'saffron', 'sumac',
+  'star anise', 'garam masala', "za'?atar", 'oregano', 'bay lea(f|ves)', 'creole', 'cajun', 'old bay', 'crab boil',
+  '(sesame|mustard|celery|fennel|poppy|caraway|cumin) seeds?', 'peppercorns?', '(black|white) pepper', '(chill?i|pepper|parsley) flakes',
+  'ground (ginger|mustard|pepper)', '(ground|whole) cloves?', `(dried|dry|ground) (${HERBS})`,
+].join('|')})\\b`)
+const PLAIN_PEPPER = /^((freshly )?(ground|cracked) )?pepper$/
+const SHELF_HERB   = new RegExp(`^(${HERBS})( leaves)?$`)
+
+function isSpice(lower, inPantry) {
+  const head = lower.normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[,(]/)[0].trim()
+  if (SPICE_BLEND.test(head) || /\btajin\b/.test(head)) return true
+  if (NOT_A_SPICE.test(head) || /\bcloves?\b.*\bgarlic\b/.test(head)) return false
+  // "Basil leaves" in a recipe means fresh; stored in a pantry it's a jar of dried
+  return SPICE.test(head) || PLAIN_PEPPER.test(head) || (inPantry && SHELF_HERB.test(head))
+}
+
+export function categorizeIngredient(name, { inPantry = false } = {}) {
   const lower = name.toLowerCase()
+  if (isSpice(lower, inPantry)) return 'spices'
+  if (/\bsauce\b/.test(lower)) return 'pantry'
   for (const [cat, keywords] of Object.entries(CATEGORY_MAP)) {
     if (keywords.some(k => lower.includes(k))) return cat
   }
@@ -66,7 +92,7 @@ export function buildGroceryList(recipes) {
           ingredient: key,
           quantity:   ing.quantity || '',
           unit:       ing.unit     || '',
-          category:   categorizeIngredient(key),
+          category:   categorizeIngredient(ing.name || ing),
           checked:    false,
           assignedTo: 'both',
           recipeIds:  [recipe.id],
@@ -81,7 +107,7 @@ export function buildGroceryList(recipes) {
   )
 }
 
-const CATEGORY_ORDER = ['produce','protein','dairy','grains','pantry','frozen','other']
+const CATEGORY_ORDER = ['produce','protein','dairy','grains','pantry','spices','frozen','other']
 
 function normalizeIngredientName(name) {
   return name.trim().toLowerCase()
