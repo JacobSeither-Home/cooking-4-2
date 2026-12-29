@@ -3,6 +3,7 @@ import { ShoppingCart, Trash2, CheckCheck, ChevronDown, ChevronRight } from 'luc
 import { PageHeader, EmptyState, HouseBadge } from '../components/DecoFrame'
 import { useGroceryLists, usePantry } from '../hooks/useFirestore'
 import { useAuth } from '../hooks/useAuth'
+import LiveUpdates from '../components/LiveUpdates'
 
 const CATEGORY_LABELS = {
   produce:  '🥦 Produce',
@@ -110,6 +111,8 @@ export default function GroceryListPage() {
         </div>
       )}
 
+      <LiveUpdates list={activeList} myHouse={profile?.house} />
+
       {activeList && (
         <>
           {/* Progress bar */}
@@ -168,7 +171,6 @@ export default function GroceryListPage() {
                     {!collapsed && (
                       <ul className="divide-y divide-border/40">
                         {items.map((item, idx) => {
-                          const globalIdx   = activeList.items.indexOf(item)
                           const inPantry    = pantryMatch(
                             item.ingredient,
                             jacobPantry.items,
@@ -179,7 +181,7 @@ export default function GroceryListPage() {
                               key={idx}
                               item={item}
                               inPantry={inPantry}
-                              onToggle={() => toggleItem(activeList.id, globalIdx, !item.checked)}
+                              onToggle={() => toggleItem(activeList.id, item.ingredient, !item.checked)}
                               myHouse={profile?.house}
                             />
                           )

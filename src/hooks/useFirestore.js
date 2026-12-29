@@ -2,11 +2,12 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   collection, doc, query, where, orderBy, limit,
   addDoc, setDoc, updateDoc, deleteDoc,
-  onSnapshot, getDocs, getDoc, serverTimestamp,
-  arrayUnion, arrayRemove,
+  onSnapshot, getDocs, serverTimestamp,
+  arrayUnion, arrayRemove, FieldPath, deleteField,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { useAuth } from './useAuth'
+import { applyTicks } from '../services/groceryUpdates'
 
 // ── Recipes ──────────────────────────────────────────────────────────────────
 export function useRecipes() {
@@ -77,13 +78,14 @@ export function useMealPlan() {
 export function useGroceryLists() {
   const [lists, setLists]   = useState([])
   const [loading, setLoading] = useState(true)
-  const { user } = useAuth()
+  const { user, profile } = useAuth()
+  const myHouse = profile?.house || null
 
   useEffect(() => {
     if (!user) return
     const q = query(collection(db, 'groceryLists'), orderBy('createdAt', 'desc'), limit(10))
     const unsub = onSnapshot(q, snap => {
-      setLists(snap.docs.map(d => ({ id: d.id, ...d.data() })))
+      setLists(snap.docs.map(d => applyTicks({ id: d.id, ...d.data() })))
       setLoading(false)
     })
     return unsub
@@ -91,17 +93,17 @@ export function useGroceryLists() {
 
   const createList = useCallback(async (name, mealPlanIds, items) => {
     return addDoc(collection(db, 'groceryLists'), {
-      name, mealPlanIds, items, createdBy: user.uid, createdAt: serverTimestamp()
+      name, mealPlanIds, items: items.map(i => ({ ...i, addedBy: myHouse })), createdBy: user.uid, createdAt: serverTimestamp()
     })
-  }, [user])
+  }, [user, myHouse])
 
-  const toggleItem = useCallback(async (listId, itemIndex, checked) => {
-    const ref   = doc(db, 'groceryLists', listId)
-    const snap  = await getDoc(ref)
-    const items = [...snap.data().items]
-    items[itemIndex] = { ...items[itemIndex], checked }
-    await updateDoc(ref, { items })
-  }, [])
+  // Writes only this item's tick, so two people shopping at once can't undo each other's
+  const toggleItem = useCallback(async (listId, ingredient, checked) => {
+    await updateDoc(
+      doc(db, 'groceryLists', listId),
+      new FieldPath('ticks', ingredient), { checked, by: myHouse }
+    )
+  }, [myHouse])
 
   const deleteList = useCallback(async (id) => {
     await deleteDoc(doc(db, 'groceryLists', id))
@@ -114,7 +116,7 @@ export function useGroceryLists() {
       return addDoc(collection(db, 'groceryLists'), {
         name: 'My Grocery List',
         mealPlanIds: [planId],
-        items: newItems,
+        items: newItems.map(i => ({ ...i, addedBy: myHouse })),
         createdBy: user.uid,
         createdAt: serverTimestamp(),
       })
@@ -124,6 +126,7 @@ export function useGroceryLists() {
     const target  = lists[0]
     const listRef = doc(db, 'groceryLists', target.id)
     const existing = [...(target.items || [])]
+    const clearedTicks = []   // a newly added item must not inherit an old tick
 
     for (const item of newItems) {
       const idx = existing.findIndex(i => i.ingredient === item.ingredient)
@@ -140,15 +143,18 @@ export function useGroceryLists() {
         ]
         existing[idx] = { ...ex, quantity: combined, recipeIds: mergedRecipeIds }
       } else {
-        existing.push(item)
+        existing.push({ ...item, addedBy: myHouse })
+        clearedTicks.push(new FieldPath('ticks', item.ingredient), deleteField())
       }
     }
 
-    await updateDoc(listRef, {
-      items: existing,
-      mealPlanIds: arrayUnion(planId),
-    })
-  }, [lists, user])
+    await updateDoc(
+      listRef,
+      'items', existing,
+      'mealPlanIds', arrayUnion(planId),
+      ...clearedTicks
+    )
+  }, [lists, user, myHouse])
 
   // Remove a plan's ingredients from all lists.
   // Items whose recipeIds only included this recipe are removed entirely.
