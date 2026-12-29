@@ -1,8 +1,10 @@
 import { useState, useMemo, useRef, useCallback, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { Calendar, Plus, Trash2, ChefHat, ShoppingCart, Check, X, GripVertical } from 'lucide-react'
 import { format, addDays, startOfWeek, isSameDay, parseISO } from 'date-fns'
 import { PageHeader, EmptyState, DecoDivider, HouseBadge } from '../components/DecoFrame'
 import { useMealPlan, useRecipes, useGroceryLists } from '../hooks/useFirestore'
+import { useHoldDrag } from '../hooks/useHoldDrag'
 import { useNavigate } from 'react-router-dom'
 import { buildGroceryList } from '../services/recipeService'
 import RecipeDetailModal from '../components/RecipeDetailModal'
@@ -27,6 +29,10 @@ function getGenre(title = '') {
   return null
 }
 
+// Mouse/trackpad devices use the browser's own drag and drop; phones and tablets
+// use hold-to-drag. Never both, or a long press would start two drags at once.
+const USES_MOUSE = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+
 // ── Main page ────────────────────────────────────────────────────────────────
 export default function MealPlanPage() {
   const { plans, loading, removePlan, updatePlan } = useMealPlan()
@@ -38,8 +44,7 @@ export default function MealPlanPage() {
   const [generating, setGenerating] = useState(false)
   const [viewingRecipe, setViewingRecipe] = useState(null)  // recipe open in detail modal
 
-  // Drag state — refs avoid stale-closure bugs in touch handlers
-  const [draggingId,  setDraggingId]  = useState(null)
+  // Mouse drag state
   const [dragOverDate, setDragOverDate] = useState(null)
   const dragStateRef = useRef({ draggingId: null, dragOverDate: null })
 
@@ -110,7 +115,6 @@ export default function MealPlanPage() {
   // ── Mouse drag handlers ───────────────────────────────────────────────────
   const handleDragStart = (e, planId) => {
     dragStateRef.current.draggingId = planId
-    setDraggingId(planId)
     e.dataTransfer.effectAllowed = 'move'
     requestAnimationFrame(() => { e.target.style.opacity = '0.4' })
   }
@@ -118,7 +122,6 @@ export default function MealPlanPage() {
   const handleDragEnd = (e) => {
     e.target.style.opacity = ''
     dragStateRef.current = { draggingId: null, dragOverDate: null }
-    setDraggingId(null)
     setDragOverDate(null)
   }
 
@@ -144,69 +147,24 @@ export default function MealPlanPage() {
     if (plan && plan.date !== dateKey) {
       await updatePlan(id, { date: dateKey })
     }
-    setDraggingId(null)
   }
 
-  // ── Touch drag handlers (mobile) ──────────────────────────────────────────
-  const touchStartRef = useRef(null)
+  // ── Touch: hold a meal, then drag it to another day ───────────────────────
+  const { containerRef, ghostRef, drag, overDate, cancelRef } = useHoldDrag({
+    enabled: !USES_MOUSE,
+    onDrop: (id, dateKey) => {
+      const plan = plans.find(p => p.id === id)
+      if (plan && plan.date !== dateKey) {
+        updatePlan(id, { date: dateKey }).catch(console.error)
+      }
+    },
+  })
+  const heldPlan = drag && plans.find(p => p.id === drag.planId)
 
-  const handleTouchStart = useCallback((e, planId) => {
-    // Don't hijack taps on action buttons
-    if (e.target.closest('button')) return
-    const touch = e.touches[0]
-    touchStartRef.current = { planId, x: touch.clientX, y: touch.clientY, moved: false }
-  }, [])
-
-  const handleTouchMove = useCallback((e) => {
-    const ts = touchStartRef.current
-    if (!ts) return
-    const touch = e.touches[0]
-    const dx = Math.abs(touch.clientX - ts.x)
-    const dy = Math.abs(touch.clientY - ts.y)
-    if (!ts.moved && (dx > 8 || dy > 8)) {
-      ts.moved = true
-      dragStateRef.current.draggingId = ts.planId
-      setDraggingId(ts.planId)
-    }
-    if (!ts.moved) return
-    e.preventDefault()  // prevent page scroll while dragging
-    // Identify which day card is under the finger
-    const el = document.elementFromPoint(touch.clientX, touch.clientY)
-    const dayCard = el?.closest('[data-date-key]')
-    const dateKey = dayCard?.dataset?.dateKey ?? null
-    dragStateRef.current.dragOverDate = dateKey
-    setDragOverDate(dateKey)
-  }, [])
-
-  const handleTouchEnd = useCallback(async () => {
-    const ts = touchStartRef.current
-    touchStartRef.current = null
-    const { draggingId: id, dragOverDate: targetDate } = dragStateRef.current
-    dragStateRef.current = { draggingId: null, dragOverDate: null }
-    setDraggingId(null)
-    setDragOverDate(null)
-    if (!ts?.moved || !id || !targetDate) return
-    const plan = plans.find(p => p.id === id)
-    if (plan && plan.date !== targetDate) {
-      await updatePlan(id, { date: targetDate })
-    }
-  }, [plans, updatePlan])
-
-  // Attach touch listeners at document level while dragging (needed to capture
-  // move/end outside the originating element)
+  // The meal was deleted on another phone while being held
   useEffect(() => {
-    if (!draggingId) return
-    const onMove = (e) => handleTouchMove(e)
-    const onEnd  = ()  => handleTouchEnd()
-    document.addEventListener('touchmove', onMove, { passive: false })
-    document.addEventListener('touchend',  onEnd)
-    document.addEventListener('touchcancel', onEnd)
-    return () => {
-      document.removeEventListener('touchmove', onMove)
-      document.removeEventListener('touchend',  onEnd)
-      document.removeEventListener('touchcancel', onEnd)
-    }
-  }, [draggingId, handleTouchMove, handleTouchEnd])
+    if (drag && !heldPlan) cancelRef.current()
+  }, [drag, heldPlan, cancelRef])
 
   return (
     <div className="animate-fade-in">
@@ -237,12 +195,12 @@ export default function MealPlanPage() {
         <button onClick={() => setWeekOffset(w => w + 1)} className="btn-icon w-7 h-7 text-xs">›</button>
       </div>
 
-      <div className="px-4 space-y-2 pb-4">
+      <div ref={containerRef} className="px-4 space-y-2 pb-4">
         {days.map(day => {
           const key   = format(day, 'yyyy-MM-dd')
           const meals = plansByDate[key] || []
           const isToday    = isSameDay(day, new Date())
-          const isDragOver = dragOverDate === key
+          const isDragOver = (dragOverDate ?? overDate) === key
 
           return (
             <div
@@ -290,7 +248,7 @@ export default function MealPlanPage() {
                       onRemoveGrocery={() => handleRemoveFromGrocery(plan)}
                       onDragStart={handleDragStart}
                       onDragEnd={handleDragEnd}
-                      onTouchStart={handleTouchStart}
+                      isHeld={drag?.planId === plan.id}
                     />
                   ))}
                 </div>
@@ -299,6 +257,20 @@ export default function MealPlanPage() {
           )
         })}
       </div>
+
+      {/* The lifted meal, following the finger */}
+      {heldPlan && createPortal(
+        <div
+          ref={ghostRef}
+          className="card fixed z-[60] flex items-center gap-2 px-3 py-2.5 pointer-events-none
+                     border-gold/50 shadow-gold"
+          style={{ left: drag.left, top: drag.top, width: drag.width, transition: 'none' }}
+        >
+          <MealThumb plan={heldPlan} />
+          <p className="flex-1 min-w-0 text-sm font-display text-cream truncate">{heldPlan.recipeTitle}</p>
+        </div>,
+        document.body
+      )}
 
       {/* Recipe detail modal (opened by clicking a meal title) */}
       {viewingRecipe && (
@@ -317,8 +289,14 @@ export default function MealPlanPage() {
   )
 }
 
+function MealThumb({ plan }) {
+  return plan.recipeImage
+    ? <img src={plan.recipeImage} alt="" draggable={false} className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
+    : <div className="w-10 h-10 rounded-lg bg-raised flex items-center justify-center text-lg flex-shrink-0">🍴</div>
+}
+
 // ── Single meal row ───────────────────────────────────────────────────────────
-function MealItem({ plan, isAdded, onView, onCook, onRemove, onAddGrocery, onRemoveGrocery, onDragStart, onDragEnd, onTouchStart }) {
+function MealItem({ plan, isAdded, onView, onCook, onRemove, onAddGrocery, onRemoveGrocery, onDragStart, onDragEnd, isHeld }) {
   const [busyGrocery, setBusyGrocery] = useState(false)
 
   const handleGroceryToggle = async () => {
@@ -334,20 +312,18 @@ function MealItem({ plan, isAdded, onView, onCook, onRemove, onAddGrocery, onRem
 
   return (
     <div
-      draggable
+      data-plan-id={plan.id}
+      draggable={USES_MOUSE}
       onDragStart={e => onDragStart(e, plan.id)}
       onDragEnd={onDragEnd}
-      onTouchStart={e => onTouchStart(e, plan.id)}
-      className="flex items-center gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing group select-none"
+      className={`flex items-center gap-2 px-3 py-2.5 cursor-grab active:cursor-grabbing group select-none
+        ${isHeld ? 'opacity-30' : ''}`}
+      style={{ WebkitTouchCallout: 'none' }}
     >
       {/* Drag handle */}
-      <GripVertical size={12} className="text-cream/15 group-hover:text-cream/30 flex-shrink-0 transition-colors touch-none" />
+      <GripVertical size={12} className="text-cream/30 group-hover:text-cream/50 flex-shrink-0 transition-colors" />
 
-      {/* Image */}
-      {plan.recipeImage
-        ? <img src={plan.recipeImage} alt="" className="w-10 h-10 rounded-lg object-cover flex-shrink-0" />
-        : <div className="w-10 h-10 rounded-lg bg-raised flex items-center justify-center text-lg flex-shrink-0">🍴</div>
-      }
+      <MealThumb plan={plan} />
 
       {/* Title + meta — tap opens recipe detail */}
       <button
@@ -362,7 +338,7 @@ function MealItem({ plan, isAdded, onView, onCook, onRemove, onAddGrocery, onRem
       </button>
 
       {/* Action buttons */}
-      <div className="flex gap-1 flex-shrink-0">
+      <div data-no-drag className="flex gap-1 flex-shrink-0">
         {/* Add / remove grocery toggle */}
         <button
           onClick={handleGroceryToggle}
