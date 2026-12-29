@@ -2,6 +2,7 @@ import { X, Clock, Users, ExternalLink, BookmarkCheck, Bookmark, Plus, Loader } 
 import { StarRating, DecoDivider } from './DecoFrame'
 import { useMealPlan } from '../hooks/useFirestore'
 import { useState, useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 
 // ── Interactive star picker ───────────────────────────────────────────────────
@@ -105,10 +106,11 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
   const isLoading = recipe._loading === true
   const loadError = recipe._loadError
 
-  return (
+  // Rendered on <body> so the bottom nav can't cover the action buttons
+  return createPortal(
     /* Backdrop — wheel events stopped so background page can't scroll */
     <div
-      className="fixed inset-0 z-50 bg-base/90 backdrop-blur-sm flex items-end justify-center overflow-hidden"
+      className="fixed inset-0 z-[60] bg-base/90 backdrop-blur-sm flex items-end justify-center overflow-hidden"
       onClick={e => e.target === e.currentTarget && onClose()}
       onWheel={e => e.stopPropagation()}
       onTouchMove={e => e.stopPropagation()}
@@ -275,7 +277,7 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
               </button>
             </div>
 
-            {(recipe.sourceUrl || recipe.url) && (
+            {(recipe.sourceUrl || recipe.url) && !String(recipe.sourceUrl || recipe.url).startsWith('manual:') && (
               <a
                 href={recipe.sourceUrl || recipe.url}
                 target="_blank"
@@ -289,6 +291,7 @@ export default function RecipeDetailModal({ recipe, isSaved, onSave, onClose, on
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

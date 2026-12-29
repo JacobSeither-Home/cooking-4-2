@@ -3,7 +3,6 @@
 // Suggests recipes that share ingredients with currently-selected meals,
 // helping you shop efficiently by minimizing unique ingredients needed.
 // ─────────────────────────────────────────────────────────────────────────────
-import { normalizeIngredientName } from './recipeService'
 
 function getIngredientSet(recipe) {
   return new Set(

@@ -205,7 +205,7 @@ export default function CookPage() {
         ) : (
           <div className="text-center py-8 space-y-3">
             <p className="text-cream/40 text-sm">No steps saved for this recipe.</p>
-            {recipe.sourceUrl && (
+            {recipe.sourceUrl && !recipe.sourceUrl.startsWith('manual:') && (
               <a href={recipe.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-ghost text-sm">
                 <ExternalLink size={14} /> View on {recipe.sourceSite || 'original site'}
               </a>

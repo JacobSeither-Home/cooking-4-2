@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react'
-import { Search, Link2, X, Sparkles } from 'lucide-react'
+import { Search, Link2, X, Sparkles, Plus } from 'lucide-react'
 
 // ── Spelling suggestion via Datamuse (free, no key) ───────────────────────────
 async function suggestSpelling(query) {
@@ -24,10 +24,12 @@ import { searchRecipes, importRecipeFromUrl } from '../services/recipeService'
 import { getRecommendations } from '../services/recommendationService'
 import { useMealPlan } from '../hooks/useFirestore'
 import RecipeDetailModal from '../components/RecipeDetailModal'
+import ManualRecipeForm from '../components/ManualRecipeForm'
 
 export default function DiscoverPage() {
   const { recipes, saveRecipe, deleteRecipe, updateRecipe } = useRecipes()
   const { sites }  = useSites()
+  const [showManual, setShowManual] = useState(false)
   const { plans }  = useMealPlan()
 
   const [query,      setQuery]      = useState('')
@@ -171,6 +173,14 @@ export default function DiscoverPage() {
           >
             <Link2 size={15} />
           </button>
+          <button
+            type="button"
+            onClick={() => setShowManual(true)}
+            className="btn-icon"
+            title="Add recipe manually"
+          >
+            <Plus size={15} />
+          </button>
         </form>
 
         {/* URL import bar */}
@@ -273,6 +283,10 @@ export default function DiscoverPage() {
           </div>
         )}
       </div>
+
+      {showManual && (
+        <ManualRecipeForm onSave={saveRecipe} onClose={() => setShowManual(false)} />
+      )}
 
       {/* Recipe detail modal */}
       {selected && (
