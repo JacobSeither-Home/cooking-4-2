@@ -3,7 +3,7 @@ import { Archive, Plus, Trash2, Search } from 'lucide-react'
 import { PageHeader, EmptyState, DecoDivider } from '../components/DecoFrame'
 import { usePantry } from '../hooks/useFirestore'
 import { useAuth } from '../hooks/useAuth'
-import { categorizeIngredient } from '../services/recipeService'
+import { categorizeIngredient } from '../services/categories'
 
 const HOUSES = [
   { id: 'jacob',    label: "Jacob's Pantry",    accent: 'text-gold',  border: 'border-gold/30', badge: 'tag-gold' },
@@ -31,7 +31,7 @@ export default function PantryPage() {
   // category existed still land in the right group.
   const grouped = {}
   for (const item of filtered) {
-    const cat = categorizeIngredient(item.name || '', { inPantry: true })
+    const cat = categorizeIngredient(item.name || '', { inPantry: true, unit: item.unit })
     if (!grouped[cat]) grouped[cat] = []
     grouped[cat].push(item)
   }
@@ -86,7 +86,7 @@ export default function PantryPage() {
             onAdd={async (item) => {
               await pantry.addItem({
                 ...item,
-                category: categorizeIngredient(item.name, { inPantry: true }),
+                category: categorizeIngredient(item.name, { inPantry: true, unit: item.unit }),
               })
               setAdding(false)
             }}

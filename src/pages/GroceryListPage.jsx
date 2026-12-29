@@ -4,18 +4,7 @@ import { PageHeader, EmptyState, HouseBadge } from '../components/DecoFrame'
 import { useGroceryLists, usePantry } from '../hooks/useFirestore'
 import { useAuth } from '../hooks/useAuth'
 import LiveUpdates from '../components/LiveUpdates'
-
-const CATEGORY_LABELS = {
-  produce:  '🥦 Produce',
-  protein:  '🥩 Protein',
-  dairy:    '🧀 Dairy',
-  grains:   '🌾 Grains',
-  canned:   '🥫 Canned Goods',
-  pantry:   '🫙 Pantry',
-  spices:   '🧂 Spices',
-  frozen:   '🧊 Frozen',
-  other:    '📦 Other',
-}
+import { CATEGORY_LABELS, groceryCategory } from '../services/categories'
 
 // ── Pantry fuzzy match ────────────────────────────────────────────────────────
 // Returns 'jacob' | 'caroline' | 'both' | null
@@ -65,8 +54,7 @@ export default function GroceryListPage() {
   // Group items by category
   const grouped = {}
   for (const item of (activeList?.items || [])) {
-    // Decided by unit, so lists made before this group existed use it too
-    const cat = /^cans?$/i.test(item.unit || '') ? 'canned' : item.category || 'other'
+    const cat = groceryCategory(item)
     if (!grouped[cat]) grouped[cat] = []
     grouped[cat].push(item)
   }
