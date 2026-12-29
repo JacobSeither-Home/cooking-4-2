@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth'
 import { DecoSunburst, DecoDivider } from '../components/DecoFrame'
 
 export default function LoginPage() {
-  const { user, loading, signInWithGoogle } = useAuth()
+  const { user, loading, deniedEmail, signInWithGoogle } = useAuth()
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -37,6 +37,12 @@ export default function LoginPage() {
           Your shared kitchen for two houses.<br />
           Sign in to sync recipes, meals, and pantries.
         </p>
+
+        {deniedEmail && (
+          <p className="text-xs text-pink bg-pink/10 border border-pink/20 rounded-lg px-3 py-2 mb-4 text-center">
+            {deniedEmail} doesn't have access yet. Ask Jacob to add it in Settings, or sign in with a different account.
+          </p>
+        )}
 
         <button
           onClick={signInWithGoogle}

@@ -61,26 +61,9 @@ git push -u origin main
 - Left sidebar → **Firestore Database → Create database**
 - Choose **production mode** → pick a region (us-central1 is fine)
 
-**Paste these Firestore Security Rules** (Firestore → Rules tab):
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    // Only signed-in users can read/write
-    function isAuth() { return request.auth != null; }
+**Paste the Firestore Security Rules** (Firestore → Rules tab): copy everything in [`firestore.rules`](firestore.rules), then **Publish**.
 
-    match /users/{uid} {
-      allow read, write: if isAuth() && request.auth.uid == uid;
-      allow read: if isAuth();  // allow each user to read the other's profile
-    }
-    match /recipes/{doc}     { allow read, write: if isAuth(); }
-    match /mealPlans/{doc}   { allow read, write: if isAuth(); }
-    match /groceryLists/{doc}{ allow read, write: if isAuth(); }
-    match /pantry/{house}/items/{item} { allow read, write: if isAuth(); }
-    match /settings/{doc}    { allow read, write: if isAuth(); }
-  }
-}
-```
+These limit the app to the owner plus the emails listed in the app under **Settings → Who can use this app**.
 
 **Get your config values:**
 - Left sidebar → **Project Settings (⚙️) → Your apps → Add app → Web**

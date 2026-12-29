@@ -1,0 +1,27 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // The owner always has access and is the only one who can change the list.
+    // Everyone else must be in settings/access, managed in the app under Settings.
+    function email()     { return request.auth.token.email.lower(); }
+    function isOwner()   { return request.auth != null && email() == 'jacobseither@gmail.com'; }
+    function isAllowed() {
+      return isOwner() || (request.auth != null &&
+        email() in get(/databases/$(database)/documents/settings/access).data.emails);
+    }
+
+    match /users/{uid} {
+      allow read:  if isAllowed();
+      allow write: if isAllowed() && request.auth.uid == uid;
+    }
+    match /recipes/{id}      { allow read, write: if isAllowed(); }
+    match /mealPlans/{id}    { allow read, write: if isAllowed(); }
+    match /groceryLists/{id} { allow read, write: if isAllowed(); }
+    match /pantry/{house}/items/{item} { allow read, write: if isAllowed(); }
+
+    match /settings/{name} {
+      allow read:  if isAllowed();
+      allow write: if isOwner() || (isAllowed() && name != 'access');
+    }
+  }
+}

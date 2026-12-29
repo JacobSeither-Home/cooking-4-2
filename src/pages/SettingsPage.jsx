@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Settings, Trash2, Plus, Globe, ToggleLeft, ToggleRight } from 'lucide-react'
 import { PageHeader, DecoDivider } from '../components/DecoFrame'
+import AccessList from '../components/AccessList'
 import { useSites, DEFAULT_SITES } from '../hooks/useFirestore'
 
 export default function SettingsPage() {
@@ -67,6 +68,8 @@ export default function SettingsPage() {
       />
 
       <div className="px-4 space-y-4 pb-8">
+        <AccessList />
+
         <DecoDivider label="Recipe Sites" />
         <p className="text-xs text-cream/40 font-body -mt-2">
           Toggle sites on or off for search. Remove any site you don't want.

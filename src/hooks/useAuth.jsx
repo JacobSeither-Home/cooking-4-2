@@ -5,34 +5,49 @@ import {
 import { doc, setDoc, getDoc, serverTimestamp } from 'firebase/firestore'
 import { auth, db } from '../firebase'
 
+// Always has access and manages who else does; must match firestore.rules
+export const OWNER_EMAIL = 'jacobseither@gmail.com'
+
 const AuthContext = createContext(null)
 const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID
+
+async function loadProfile(firebaseUser) {
+  const ref  = doc(db, 'users', firebaseUser.uid)
+  const snap = await getDoc(ref)
+  if (snap.exists()) return snap.data()
+
+  const profile = {
+    displayName: firebaseUser.displayName,
+    email:       firebaseUser.email,
+    photoURL:    firebaseUser.photoURL,
+    house:       firebaseUser.email === OWNER_EMAIL ? 'jacob' : 'caroline',
+    joinedAt:    serverTimestamp(),
+  }
+  await setDoc(ref, profile)
+  return profile
+}
 
 export function AuthProvider({ children }) {
   const [user, setUser]       = useState(null)
   const [profile, setProfile] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [deniedEmail, setDeniedEmail] = useState(null)   // signed in, but not on the access list
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (firebaseUser) => {
       if (firebaseUser) {
-        setUser(firebaseUser)
-        const ref  = doc(db, 'users', firebaseUser.uid)
-        const snap = await getDoc(ref)
-        if (snap.exists()) {
-          setProfile(snap.data())
-        } else {
-          const isJacob = firebaseUser.email === 'jacobseither@gmail.com'
-          const newProfile = {
-            displayName: firebaseUser.displayName,
-            email:       firebaseUser.email,
-            photoURL:    firebaseUser.photoURL,
-            house:       isJacob ? 'jacob' : 'caroline',
-            joinedAt:    serverTimestamp(),
+        try {
+          setProfile(await loadProfile(firebaseUser))
+          setDeniedEmail(null)
+        } catch (err) {
+          if (err.code === 'permission-denied') {
+            setDeniedEmail(firebaseUser.email)
+            await signOut(auth)   // runs this listener again with no user
+            return
           }
-          await setDoc(ref, newProfile)
-          setProfile(newProfile)
+          console.error(err)      // offline, say: carry on with cached data
         }
+        setUser(firebaseUser)
       } else {
         setUser(null)
         setProfile(null)
@@ -75,7 +90,7 @@ export function AuthProvider({ children }) {
   const logout = () => signOut(auth)
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signInWithGoogle, logout }}>
+    <AuthContext.Provider value={{ user, profile, loading, deniedEmail, signInWithGoogle, logout }}>
       {children}
     </AuthContext.Provider>
   )

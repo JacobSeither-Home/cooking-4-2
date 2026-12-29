@@ -252,6 +252,24 @@ export function useSites() {
   return { sites, loading, saveSites }
 }
 
+// ── Access list ───────────────────────────────────────────────────────────────
+// Emails allowed to use the app besides the owner; enforced by firestore.rules
+export function useAccess() {
+  const [emails, setEmails] = useState([])
+
+  useEffect(() => {
+    return onSnapshot(doc(db, 'settings', 'access'), snap => setEmails(snap.data()?.emails || []))
+  }, [])
+
+  const addEmail = useCallback((email) =>
+    setDoc(doc(db, 'settings', 'access'), { emails: arrayUnion(email) }, { merge: true }), [])
+
+  const removeEmail = useCallback((email) =>
+    setDoc(doc(db, 'settings', 'access'), { emails: arrayRemove(email) }, { merge: true }), [])
+
+  return { emails, addEmail, removeEmail }
+}
+
 // ── Default recipe sites ──────────────────────────────────────────────────────
 export const DEFAULT_SITES = [
   { id: 'seriouseats',     domain: 'www.seriouseats.com',    name: 'Serious Eats',        searchPath: '/search?q=', enabled: true, genres: ['all'], minRating: 0 },
