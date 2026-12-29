@@ -8,6 +8,7 @@ import GroceryListPage from './pages/GroceryListPage'
 import PantryPage      from './pages/PantryPage'
 import CookPage        from './pages/CookPage'
 import SettingsPage    from './pages/SettingsPage'
+import UpdateBanner from './components/UpdateBanner'
 import { DecoSunburst } from './components/DecoFrame'
 
 function ProtectedRoute({ children }) {
@@ -22,6 +23,8 @@ function ProtectedRoute({ children }) {
 
 export default function App() {
   return (
+    <>
+    <UpdateBanner />
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/" element={<Navigate to="/discover" replace />} />
@@ -40,5 +43,6 @@ export default function App() {
       <Route path="/settings"  element={<ProtectedRoute><Layout><SettingsPage    /></Layout></ProtectedRoute>} />
       <Route path="*"          element={<Navigate to="/discover" replace />} />
     </Routes>
+    </>
   )
 }

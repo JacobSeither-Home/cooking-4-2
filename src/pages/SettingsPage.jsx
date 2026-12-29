@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Settings, Trash2, Plus, Globe, ToggleLeft, ToggleRight } from 'lucide-react'
 import { PageHeader, DecoDivider } from '../components/DecoFrame'
 import AccessList from '../components/AccessList'
+import AppUpdate from '../components/AppUpdate'
 import { useSites, DEFAULT_SITES } from '../hooks/useFirestore'
 
 export default function SettingsPage() {
@@ -68,6 +69,8 @@ export default function SettingsPage() {
       />
 
       <div className="px-4 space-y-4 pb-8">
+        <AppUpdate />
+
         <AccessList />
 
         <DecoDivider label="Recipe Sites" />

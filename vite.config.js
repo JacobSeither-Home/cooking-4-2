@@ -8,6 +8,7 @@ export default defineConfig({
         react({ include: /\.(jsx|js)$/ }),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false,   // src/services/appUpdates.js registers it
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Cooking 4 2',
@@ -25,6 +26,10 @@ export default defineConfig({
         ]
       },
       workbox: {
+        // A new version takes over as soon as it downloads, so a plain reload loads
+        // it. The plugin only sets these itself when it does the registering.
+        skipWaiting: true,
+        clientsClaim: true,
         globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
         runtimeCaching: [
           {
