@@ -10,6 +10,7 @@ const CATEGORY_LABELS = {
   protein:  '🥩 Protein',
   dairy:    '🧀 Dairy',
   grains:   '🌾 Grains',
+  canned:   '🥫 Canned Goods',
   pantry:   '🫙 Pantry',
   spices:   '🧂 Spices',
   frozen:   '🧊 Frozen',
@@ -64,7 +65,8 @@ export default function GroceryListPage() {
   // Group items by category
   const grouped = {}
   for (const item of (activeList?.items || [])) {
-    const cat = item.category || 'other'
+    // Decided by unit, so lists made before this group existed use it too
+    const cat = /^cans?$/i.test(item.unit || '') ? 'canned' : item.category || 'other'
     if (!grouped[cat]) grouped[cat] = []
     grouped[cat].push(item)
   }
