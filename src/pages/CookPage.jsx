@@ -1,8 +1,10 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChefHat, ChevronLeft, ChevronRight, Check, ExternalLink } from 'lucide-react'
+import { ChefHat, ChevronLeft, ChevronRight, ChevronDown, ExternalLink } from 'lucide-react'
 import { PageHeader, DecoDivider, DecoCornerFrame, DecoSunburst } from '../components/DecoFrame'
+import IngredientChecklist from '../components/IngredientChecklist'
 import { useMealPlan, useRecipes } from '../hooks/useFirestore'
+import { loadProgress, saveProgress, clearProgress } from '../services/cookProgress'
 
 export default function CookPage() {
   const location  = useLocation()
@@ -14,8 +16,8 @@ export default function CookPage() {
   const plan   = plans.find(p => p.id === planId)
   const recipe = plan ? recipes.find(r => r.id === plan.recipeId) : null
 
-  const [step,    setStep]    = useState(0)
-  const [checked, setChecked] = useState(new Set())
+  const [progress, setProgress] = useState(() => loadProgress(planId))
+  const [listOpen, setListOpen] = useState(false)   // ingredient list inside the step card
   const [timer,   setTimer]   = useState(null)
   const [running, setRunning] = useState(false)
 
@@ -58,17 +60,35 @@ export default function CookPage() {
   }
 
   const steps = recipe.steps || []
+  const ingredients = recipe.ingredients || []
+  const { checked } = progress
+  const step = Math.min(progress.step, Math.max(steps.length - 1, 0))
   const currentStep = steps[step]
   const isLast  = step === steps.length - 1
   const isFirst = step === 0
 
-  const toggleIngredient = (i) => {
-    setChecked(prev => {
-      const next = new Set(prev)
-      next.has(i) ? next.delete(i) : next.add(i)
-      return next
-    })
+  const update = (changes) => {
+    const next = { ...progress, ...changes }
+    setProgress(next)
+    saveProgress(planId, next)
   }
+
+  const goToStep = (i) => update({ step: i })
+
+  const toggleIngredient = (i) => {
+    const next = new Set(checked)
+    next.has(i) ? next.delete(i) : next.add(i)
+    update({ checked: next })
+  }
+
+  const finish = () => {
+    clearProgress(planId)
+    navigate('/plan')
+  }
+
+  const remaining = ingredients.filter((_, i) => !checked.has(i))
+  // Only speak up for someone who is using the checklist
+  const showReminder = isLast && checked.size > 0 && remaining.length > 0
 
   return (
     <div className="animate-fade-in min-h-screen">
@@ -92,30 +112,22 @@ export default function CookPage() {
       <div className="px-4 pb-8 space-y-5 mt-3">
 
         {/* Ingredients checklist */}
-        {recipe.ingredients?.length > 0 && (
+        {ingredients.length > 0 && (
           <section className="card p-4">
-            <h2 className="font-display text-sm text-gold/80 uppercase tracking-widest mb-3">
-              Ingredients
-            </h2>
-            <ul className="space-y-2">
-              {recipe.ingredients.map((ing, i) => (
-                <li
-                  key={i}
-                  onClick={() => toggleIngredient(i)}
-                  className={`flex items-center gap-2.5 text-sm cursor-pointer transition-all
-                    ${checked.has(i) ? 'opacity-40' : ''}`}
-                >
-                  <div className={`w-4 h-4 rounded border flex-shrink-0 flex items-center justify-center transition-all
-                    ${checked.has(i) ? 'bg-gold border-gold' : 'border-border'}`}>
-                    {checked.has(i) && <Check size={10} stroke="#0D0608" strokeWidth={3} />}
-                  </div>
-                  <span className={checked.has(i) ? 'line-through text-cream/30' : 'text-cream/80'}>
-                    {ing.quantity && <span className="text-gold/70">{ing.quantity} {ing.unit} </span>}
-                    {ing.name || ing}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <div className="flex items-baseline justify-between mb-2">
+              <h2 className="font-display text-sm text-gold/80 uppercase tracking-widest">
+                Ingredients
+              </h2>
+              {checked.size > 0 && (
+                <div className="flex items-baseline gap-3 text-xs text-cream/50">
+                  <span>{checked.size} of {ingredients.length} added</span>
+                  <button onClick={() => update({ checked: new Set() })} className="py-1 underline hover:text-cream">
+                    Clear
+                  </button>
+                </div>
+              )}
+            </div>
+            <IngredientChecklist ingredients={ingredients} checked={checked} onToggle={toggleIngredient} />
           </section>
         )}
 
@@ -131,7 +143,7 @@ export default function CookPage() {
                 {steps.map((_, i) => (
                   <button
                     key={i}
-                    onClick={() => setStep(i)}
+                    onClick={() => goToStep(i)}
                     className={`w-1.5 h-1.5 rounded-full transition-all ${i === step ? 'bg-gold w-4' : i < step ? 'bg-gold/40' : 'bg-border'}`}
                   />
                 ))}
@@ -143,6 +155,28 @@ export default function CookPage() {
               <div className="step-bubble flex-shrink-0 mt-0.5">{step + 1}</div>
               <p className="text-base text-cream/90 leading-relaxed flex-1">{currentStep}</p>
             </div>
+
+            {/* Same checklist, within reach of the step */}
+            {ingredients.length > 0 && (
+              <div className="border-y border-border">
+                <button
+                  onClick={() => setListOpen(o => !o)}
+                  aria-expanded={listOpen}
+                  className="w-full py-3 flex items-center justify-between text-xs text-gold/80"
+                >
+                  <span>
+                    Check off ingredients
+                    {checked.size > 0 && (remaining.length > 0 ? ` · ${remaining.length} left` : ' · all added')}
+                  </span>
+                  <ChevronDown size={14} className={`transition-transform ${listOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {listOpen && (
+                  <div className="max-h-64 overflow-y-auto pb-2">
+                    <IngredientChecklist ingredients={ingredients} checked={checked} onToggle={toggleIngredient} />
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Timer */}
             <div className="flex items-center gap-3 pt-1">
@@ -176,10 +210,17 @@ export default function CookPage() {
               )}
             </div>
 
+            {showReminder && (
+              <p className="text-xs text-cream/70 bg-gold/10 border border-gold/20 rounded-lg px-3 py-2">
+                <span className="text-gold">Not checked off yet: </span>
+                {remaining.map(ing => ing.name || ing).join(', ')}
+              </p>
+            )}
+
             {/* Navigation */}
             <div className="flex gap-3 pt-2">
               <button
-                onClick={() => setStep(s => s - 1)}
+                onClick={() => goToStep(step - 1)}
                 disabled={isFirst}
                 className="btn-ghost flex-1 text-sm disabled:opacity-20"
               >
@@ -187,14 +228,14 @@ export default function CookPage() {
               </button>
               {isLast ? (
                 <button
-                  onClick={() => navigate('/plan')}
+                  onClick={finish}
                   className="btn-gold flex-1 text-sm"
                 >
                   Done! 🎉
                 </button>
               ) : (
                 <button
-                  onClick={() => setStep(s => s + 1)}
+                  onClick={() => goToStep(step + 1)}
                   className="btn-pink flex-1 text-sm"
                 >
                   Next <ChevronRight size={16} />
