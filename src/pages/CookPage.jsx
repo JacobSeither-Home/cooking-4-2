@@ -1,25 +1,55 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChefHat, ChevronLeft, ChevronRight, ChevronDown, ExternalLink } from 'lucide-react'
-import { PageHeader, DecoDivider, DecoCornerFrame, DecoSunburst } from '../components/DecoFrame'
+import { format } from 'date-fns'
+import { ChevronLeft, ChevronRight, ChevronDown, ExternalLink } from 'lucide-react'
+import { DecoDivider, DecoCornerFrame, DecoSunburst } from '../components/DecoFrame'
+import CookPicker from '../components/CookPicker'
 import IngredientChecklist from '../components/IngredientChecklist'
 import { useMealPlan, useRecipes } from '../hooks/useFirestore'
-import { loadProgress, saveProgress, clearProgress } from '../services/cookProgress'
+import {
+  loadProgress, saveProgress, clearProgress, getCurrentMeal, setCurrentMeal, clearCurrentMeal,
+} from '../services/cookProgress'
 
+// Opens the meal tapped in the plan, else the one already being cooked,
+// else today's meal if there is only one. Otherwise asks which meal.
 export default function CookPage() {
-  const location  = useLocation()
-  const navigate  = useNavigate()
+  const { state } = useLocation()
   const { plans, loading: plansLoading } = useMealPlan()
   const { recipes, loading: recipesLoading } = useRecipes()
 
-  const planId = location.state?.planId
-  const plan   = plans.find(p => p.id === planId)
-  const recipe = plan ? recipes.find(r => r.id === plan.recipeId) : null
+  if (plansLoading || recipesLoading) {
+    return (
+      <div className="min-h-screen bg-base flex items-center justify-center">
+        <DecoSunburst size={48} className="animate-shimmer" />
+      </div>
+    )
+  }
+
+  const meals = plans
+    .map(plan => ({ plan, recipe: recipes.find(r => r.id === plan.recipeId) }))
+    .filter(m => m.recipe)
+  const findMeal = (id) => id && meals.find(m => m.plan.id === id)
+
+  const today = format(new Date(), 'yyyy-MM-dd')
+  const todays = meals.filter(m => m.plan.date === today)
+
+  const meal = findMeal(state?.planId) ||
+    (!state?.pick && (findMeal(getCurrentMeal()) || (todays.length === 1 && todays[0])))
+
+  return meal
+    ? <CookMeal key={meal.plan.id} planId={meal.plan.id} recipe={meal.recipe} />
+    : <CookPicker meals={meals.filter(m => m.plan.date >= today)} today={today} />
+}
+
+function CookMeal({ planId, recipe }) {
+  const navigate = useNavigate()
 
   const [progress, setProgress] = useState(() => loadProgress(planId))
   const [listOpen, setListOpen] = useState(false)   // ingredient list inside the step card
   const [timer,   setTimer]   = useState(null)
   const [running, setRunning] = useState(false)
+
+  useEffect(() => { setCurrentMeal(planId) }, [planId])
 
   // Timer countdown
   useEffect(() => {
@@ -33,30 +63,6 @@ export default function CookPage() {
     const m = Math.floor(s / 60)
     const sec = s % 60
     return `${m}:${sec.toString().padStart(2, '0')}`
-  }
-
-  // ── Loading state ────────────────────────────────────────────────────────
-  if (plansLoading || recipesLoading) {
-    return (
-      <div className="min-h-screen bg-base flex items-center justify-center">
-        <DecoSunburst size={48} className="animate-shimmer" />
-      </div>
-    )
-  }
-
-  // ── No recipe found (after loading is done) ──────────────────────────────
-  if (!recipe) {
-    return (
-      <div className="animate-fade-in">
-        <PageHeader title="Cook Mode" icon={ChefHat} />
-        <div className="px-4 py-12 text-center">
-          <p className="text-cream/40 mb-4 text-sm">No recipe selected for cooking.</p>
-          <button onClick={() => navigate('/plan')} className="btn-ghost text-sm">
-            ← Back to meal plan
-          </button>
-        </div>
-      </div>
-    )
   }
 
   const steps = recipe.steps || []
@@ -83,6 +89,7 @@ export default function CookPage() {
 
   const finish = () => {
     clearProgress(planId)
+    clearCurrentMeal()
     navigate('/plan')
   }
 
@@ -110,6 +117,12 @@ export default function CookPage() {
       </div>
 
       <div className="px-4 pb-8 space-y-5 mt-3">
+        <button
+          onClick={() => navigate('/cook', { state: { pick: true } })}
+          className="text-xs text-cream/50 underline hover:text-cream"
+        >
+          Cook a different meal
+        </button>
 
         {/* Ingredients checklist */}
         {ingredients.length > 0 && (

@@ -41,3 +41,33 @@ export function clearProgress(planId) {
   delete all[planId]
   writeAll(all)
 }
+
+// ── The meal being cooked ─────────────────────────────────────────────────────
+// Lets the Cooking tab return to the meal that was last open
+
+const CURRENT_KEY = 'cookCurrent'
+
+export function getCurrentMeal() {
+  try {
+    const { planId, openedAt } = JSON.parse(localStorage.getItem(CURRENT_KEY))
+    return Date.now() - openedAt < MAX_AGE ? planId : null
+  } catch {
+    return null
+  }
+}
+
+export function setCurrentMeal(planId) {
+  try {
+    localStorage.setItem(CURRENT_KEY, JSON.stringify({ planId, openedAt: Date.now() }))
+  } catch {
+    // Same as above: cooking still works without it
+  }
+}
+
+export function clearCurrentMeal() {
+  try {
+    localStorage.removeItem(CURRENT_KEY)
+  } catch {
+    // Nothing was stored
+  }
+}
